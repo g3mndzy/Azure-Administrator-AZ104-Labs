@@ -69,15 +69,6 @@ An Ubuntu virtual machine is deployed and used to test two types of Azure manage
 - Removed the Delete and Read-only locks.
 - Verified that the resource locks were successfully removed.
 
-## Testing and Validation
-
-| Test | Expected Result |
-|---|---|
-| Delete VM with Delete lock | Blocked |
-| Modify VM with only Delete lock | Allowed with appropriate permissions |
-| Delete VM with Read-only lock | Blocked |
-| Modify VM with Read-only lock | Blocked |
-| Remove resource locks | Allowed with appropriate permissions |
 
 ## Key Takeaways
 
@@ -93,7 +84,7 @@ Organizations can implement Azure resource locks to protect critical production 
 
 This helps reduce operational risks and maintain infrastructure availability.
 
-## Lab Environment Photos
+
 
 
 
