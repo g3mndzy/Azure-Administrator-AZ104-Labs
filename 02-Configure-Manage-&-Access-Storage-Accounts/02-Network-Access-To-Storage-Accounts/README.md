@@ -46,21 +46,6 @@ In this AZ-104 lab, I configured an Azure Storage account with a private endpoin
 | Operating System | Windows Server |
 | OS Disk | Standard SSD |
 
-## Architecture
-
-```mermaid
-flowchart TD
-    A[MacBook] -->|RDP| B
-    subgraph VNet["Virtual Network: whizNet1"]
-        subgraph Subnet["SubnetA"]
-            B[Windows Server VM]
-            C[Private Endpoint]
-            B -->|Private IP Connectivity| C
-        end
-    end
-    C -->|Azure Private Link| D[Azure Blob Storage]
-    E[Public Storage Network] -. Access Disabled .-> D
-```
 
 ## Implementation
 
@@ -113,17 +98,6 @@ I installed Microsoft Azure Storage Explorer on the Windows Server virtual machi
 
 I successfully accessed the Blob Storage containers through the private endpoint while public network access remained disabled.
 
-
-
-### 7. Lab Validation
-
-I validated the deployed resources and confirmed that private connectivity between the virtual machine and Azure Blob Storage was functioning successfully.
-
-
-
-### 8. Resource Cleanup
-
-After completing the lab, I deleted the deployed Azure resources to prevent unnecessary cloud charges.
 
 ## Security Considerations
 
