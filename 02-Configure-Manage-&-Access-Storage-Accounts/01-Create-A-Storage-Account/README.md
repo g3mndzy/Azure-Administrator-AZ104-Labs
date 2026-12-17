@@ -85,7 +85,7 @@ I reviewed the configuration and deployed the storage account.
 
 ### 5. Creating a Blob Container
 
-Within the storage account, I navigated to Containers and created a blob container named `mycontainer25`.
+Within the storage account, I navigated to Containers and created a blob container named `mystorageaccmendez`.
 
 Blob containers are used to organize unstructured data such as images, documents, videos, and application files.
 
