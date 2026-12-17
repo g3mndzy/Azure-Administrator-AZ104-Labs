@@ -68,7 +68,7 @@ flowchart TD
 
 I created a virtual network named `whizNet1` in the West Europe region and configured a subnet named `SubnetA` to host the virtual machine and private endpoint.
 
-![Virtual Network Configuration](screenshots/virtual-network.png)
+=
 
 ### 2. Configuring a Storage Account
 
@@ -76,7 +76,7 @@ I deployed an Azure Storage account using Standard performance and Geo-redundant
 
 To restrict network access, I disabled public network access and configured a private endpoint for the Blob Storage sub-resource.
 
-![Storage Account Networking](screenshots/storage-networking.png)
+
 
 ### 3. Configuring a Private Endpoint
 
@@ -84,7 +84,7 @@ I created a private endpoint named `privateEndpoint` and associated it with `Sub
 
 The private endpoint provides a private IP address that resources within the virtual network can use to communicate with Azure Blob Storage through Azure Private Link.
 
-![Private Endpoint Configuration](screenshots/private-endpoint.png)
+
 
 ### 4. Deploying a Virtual Machine
 
@@ -92,7 +92,6 @@ I deployed a Windows Server virtual machine named `myWhizlabsVM1` within the sam
 
 I connected to the virtual machine from my Mac using a Remote Desktop client.
 
-![Virtual Machine Deployment](screenshots/virtual-machine.png)
 
 ### 5. Validating Private DNS Resolution
 
@@ -106,7 +105,7 @@ I verified that the storage account hostname resolved to a private IP address as
 
 This confirmed that private DNS resolution was functioning as intended.
 
-![DNS Verification](screenshots/dns-verification.png)
+
 
 ### 6. Connecting to Azure Storage Explorer
 
@@ -114,13 +113,13 @@ I installed Microsoft Azure Storage Explorer on the Windows Server virtual machi
 
 I successfully accessed the Blob Storage containers through the private endpoint while public network access remained disabled.
 
-![Storage Explorer Connection](screenshots/storage-explorer.png)
+
 
 ### 7. Lab Validation
 
 I validated the deployed resources and confirmed that private connectivity between the virtual machine and Azure Blob Storage was functioning successfully.
 
-![Lab Validation](screenshots/lab-validation.png)
+
 
 ### 8. Resource Cleanup
 
