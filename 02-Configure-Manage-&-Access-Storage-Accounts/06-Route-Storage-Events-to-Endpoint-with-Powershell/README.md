@@ -1,11 +1,19 @@
-
 # Event-Driven Azure Blob Storage Using Azure Event Grid
 
 ## Overview
 
-In this AZ-104 lab, I explored event-driven architecture by integrating Azure Blob Storage, Azure Event Grid, and Azure App Service. I used Azure PowerShell to provision cloud resources, deploy a web application as a webhook endpoint, and configure an Event Grid subscription to route storage events.
+In this AZ-104 lab, I implemented an event-driven architecture using Azure Blob Storage, Azure Event Grid, and Azure App Service. I used Azure PowerShell to provision cloud infrastructure, deploy a web application using an ARM template, and establish an Event Grid subscription to route storage events to a webhook endpoint.
 
-This lab demonstrates how cloud services can automatically communicate and respond to changes without requiring continuous polling or manual intervention.
+Throughout the implementation, I encountered several challenges related to command syntax, resource group configuration, deployment execution, and blob container identification. Troubleshooting these issues strengthened my understanding of Azure resource management, cloud automation, and service integration.
+
+## Lab Objectives
+
+- Provision Azure resources using Azure PowerShell.
+- Deploy a web application using an ARM template.
+- Configure a webhook endpoint.
+- Create and validate an Azure Event Grid subscription.
+- Generate storage events through blob uploads.
+- Troubleshoot cloud deployment and event delivery issues.
 
 ## Resource Configuration
 
@@ -24,26 +32,28 @@ This lab demonstrates how cloud services can automatically communicate and respo
 | App Service SKU | B1 |
 | Event Subscription | gridBlobQuickStart |
 | Event Destination | Webhook |
-| Blob Container | gridcontainer |
-| Sample File | gridTestFile.txt |
+| Blob Container | container25 |
 | Deployment Environment | Azure Cloud Shell (PowerShell) |
 
 ## Architecture
 
 ```mermaid
-flowchart LR
-    A[Blob Upload] --> B[Azure Blob Storage]
-    B --> C[Azure Event Grid]
-    C --> D[Event Subscription]
-    D --> E[Webhook Endpoint]
-    E --> F[Azure App Service]
+flowchart TD
+    A[Azure PowerShell] --> B[Upload Blob]
+    B --> C[Azure Blob Storage]
+    C --> D[BlobCreated Event]
+    D --> E[Azure Event Grid]
+    E --> F[Event Subscription]
+    F --> G[HTTPS Webhook Endpoint]
+    G --> H[Azure App Service]
+    H --> I[Event Grid Viewer]
 ```
 
 ## Implementation
 
 ### 1. Create an Azure Storage Account
 
-I opened Azure Cloud Shell using PowerShell and defined variables for the assigned resource group, deployment region, and storage account name.
+I opened Azure Cloud Shell using PowerShell and defined variables for the resource group, deployment region, and storage account name.
 
 ```powershell
 $resourceGroup = "rg_centralus_352803_1_179763773869"
@@ -51,7 +61,7 @@ $location = "centralus"
 $storageName = "storageaccountmendez"
 ```
 
-I created a general-purpose v2 storage account with Standard performance, Locally Redundant Storage, Hot access tier, and anonymous blob access disabled.
+I provisioned a general-purpose v2 storage account with Standard performance, Locally Redundant Storage, and Hot access tier.
 
 ```powershell
 $storageAccount = New-AzStorageAccount `
@@ -64,15 +74,15 @@ $storageAccount = New-AzStorageAccount `
   -AllowBlobPublicAccess $false
 ```
 
-I stored the storage account context for subsequent storage operations.
+I stored the storage account context to perform subsequent storage operations.
 
 ```powershell
 $ctx = $storageAccount.Context
 ```
 
-### 2. Deploy a Message Endpoint
+### 2. Deploy a Web Application Using an ARM Template
 
-I configured an Azure App Service web application named `gayle-azure-events` using a pre-built ARM template provided by Microsoft through GitHub.
+I deployed a pre-built Event Grid Viewer application using an Azure Resource Manager template provided by Microsoft through GitHub.
 
 ```powershell
 $sitename = "gayle-azure-events"
@@ -86,29 +96,15 @@ New-AzResourceGroupDeployment `
   -sku "B1"
 ```
 
-The ARM template provisions the following components:
+The deployment provisioned an App Service plan and a web application designed to receive and display Event Grid notifications.
 
-- An Azure App Service plan to provide computing resources.
-- An Azure App Service web application.
-- Application source code for receiving and displaying Event Grid notifications.
+The deployment returned the following application URL:
 
-The web application serves as the destination for incoming storage event messages.
-
-### 3. Configure a Webhook Endpoint
-
-I defined the webhook endpoint where Azure Event Grid will send event notifications.
-
-```powershell
-$endpoint = "https://$sitename.azurewebsites.net/api/updates"
+```text
+https://gayle-azure-events.azurewebsites.net
 ```
 
-The endpoint provides a specific HTTP destination for event messages.
-
-The application's main URL allows users to view notifications, while the `/api/updates` endpoint receives event data programmatically.
-
-The webhook URL must match the actual default domain assigned to the deployed App Service.
-
-### 4. Create an Event Grid Subscription
+### 3. Configure a Webhook Endpoint
 
 I retrieved the resource ID of the storage account to identify the event source.
 
@@ -118,7 +114,17 @@ $storageId = (Get-AzStorageAccount `
   -AccountName $storageName).Id
 ```
 
-I configured a webhook destination object.
+I configured the web application's webhook endpoint.
+
+```powershell
+$endpoint = "https://$sitename.azurewebsites.net/api/updates"
+```
+
+The webhook endpoint provides a specific destination where Event Grid can deliver event notifications.
+
+### 4. Create an Event Grid Subscription
+
+I created a webhook destination object.
 
 ```powershell
 $obj = New-AzEventGridWebHookEventSubscriptionDestinationObject `
@@ -134,104 +140,202 @@ New-AzEventGridSubscription `
   -Scope $storageId
 ```
 
-The subscription allows Event Grid to route storage events to the web application's webhook endpoint.
+I verified the subscription through the Azure portal and confirmed the following:
 
-### 5. Validate the Event Subscription
+- Subscription name: gridBlobQuickStart
+- Endpoint type: WebHook
+- Event types: Includes Microsoft.Storage.BlobCreated
+- Provisioning state: Succeeded
 
-Event Grid sends a subscription validation event to the configured endpoint to verify that it can receive event notifications.
+Azure also created a system topic associated with the storage account.
 
-The deployed web application contains code that responds to the validation request.
+### 5. Configure the Blob Container
 
-### 6. Create a Blob Container
-
-I configured a blob container named `gridcontainer` using the storage account context.
-
-```powershell
-$containerName = "gridcontainer"
-
-New-AzStorageContainer `
-  -Name $containerName `
-  -Context $ctx
-```
-
-### 7. Upload a File and Trigger an Event
-
-I created a sample text file.
+I used a blob container named `container25` instead of the original container name specified in the lab instructions.
 
 ```powershell
-echo $null >> gridTestFile.txt
+$containerName = "container25"
 ```
 
-I uploaded the sample file to the blob container using PowerShell.
+The container serves as the destination for uploaded files that generate storage events.
+
+### 6. Generate a Storage Event
+
+To test the event-driven workflow, I prepared a sample text file.
+
+```powershell
+Set-Content -Path eventtest.txt `
+  -Value "Testing Azure Event Grid"
+```
+
+The following command uploads the file to the configured blob container.
 
 ```powershell
 Set-AzStorageBlobContent `
-  -File gridTestFile.txt `
+  -File eventtest.txt `
   -Container $containerName `
   -Context $ctx `
-  -Blob gridTestFile.txt
+  -Blob eventtest.txt
 ```
 
-Uploading the file generates a Microsoft.Storage.BlobCreated event.
+The upload is intended to generate a Microsoft.Storage.BlobCreated event, which Event Grid routes to the webhook endpoint.
 
-The event is routed through Azure Event Grid to the configured webhook endpoint.
+### 7. Validate Event Delivery
 
-### 8. Verify Event Delivery
-
-The Event Grid Viewer application provides visibility into incoming event notifications.
-
-Event notification data includes:
-
-- Event type
-- Event ID
-- Event timestamp
-- Source resource
-- Blob URL
-- Event-specific metadata
-
-Receiving the BlobCreated event confirms successful communication between Azure Blob Storage, Azure Event Grid, and Azure App Service.
-
-## Troubleshooting
-
-During the deployment process, I encountered several command syntax and resource configuration issues.
-
-| Issue | Cause | Resolution |
-| --- | --- | --- |
-| ParserError | Bash command syntax was executed within PowerShell. | Used the appropriate Azure PowerShell cmdlet and parameter syntax. |
-| Forbidden | Incorrect resource group name was specified. | Retrieved the assigned resource group and corrected the configuration. |
-| PowerShell Continuation Prompt | PowerShell interpreted the deployment command as incomplete. | Cancelled the unfinished command and used a single-line deployment command. |
-
-To identify the correct resource group, I executed:
+I used PowerShell to verify the blob container and its contents.
 
 ```powershell
-Get-AzResourceGroup | Select-Object ResourceGroupName, Location
+Get-AzStorageBlob `
+  -Container $containerName `
+  -Context $ctx
 ```
 
-I updated the resource group variable with the correct name:
+I also inspected the storage account's Event Subscriptions page to verify the subscription configuration and review available Event Grid metrics.
+
+These metrics include:
+
+- Published Events
+- Matched Events
+- Delivered Events
+- Delivery Failures
+
+These measurements help identify whether an event was generated, matched by a subscription, and successfully delivered to its destination.
+
+## Troubleshooting and Lessons Learned
+
+### Challenge 1: Bash and PowerShell Syntax Errors
+
+During the initial deployment, I attempted to execute Azure CLI commands formatted for Bash within Azure PowerShell.
+
+This resulted in multiple parser errors:
+
+```text
+Missing expression after unary operator '--'.
+```
+
+I identified that Bash and PowerShell use different command structures and line continuation characters.
+
+To resolve the issue, I switched to the appropriate Azure PowerShell cmdlet and used a single-line command to eliminate formatting issues.
+
+This experience reinforced the importance of understanding the execution environment before running cloud automation commands.
+
+### Challenge 2: Incorrect Resource Group and Forbidden Error
+
+After correcting the PowerShell syntax, I encountered an authorization error:
+
+```text
+New-AzStorageAccount:
+Operation returned an invalid status code 'Forbidden'
+```
+
+I initially specified a resource group name that did not match the resource group assigned to my lab environment. Additional attempts also contained incorrect characters in the resource group name.
+
+To troubleshoot the issue, I retrieved the resource groups available to my account.
 
 ```powershell
-$resourceGroup = "rg_centralus_352803_1_179763773869"
+Get-AzResourceGroup |
+  Select-Object ResourceGroupName, Location
 ```
 
-This troubleshooting experience reinforced the importance of verifying resource identifiers, deployment scope, and command syntax.
+I identified the correct resource group:
+
+```text
+rg_centralus_352803_1_179763773869
+```
+
+After updating the resource group variable with the exact name, I was able to proceed with the storage account deployment.
+
+This demonstrated the importance of resource scope, accurate resource identifiers, and understanding permission boundaries within Azure.
+
+### Challenge 3: Incomplete PowerShell Deployment Command
+
+While deploying the App Service through an ARM template, PowerShell displayed the continuation prompt:
+
+```text
+>>
+```
+
+This indicated that PowerShell considered the command incomplete rather than actively executing the deployment.
+
+I cancelled the unfinished command using Control + C, corrected the syntax, and resubmitted the deployment command as a single line.
+
+The deployment subsequently returned the App Service endpoint.
+
+This experience taught me how to distinguish an incomplete command from an active cloud deployment.
+
+### Challenge 4: Incorrect Blob Container Reference
+
+When attempting to verify the uploaded data, I received the following error:
+
+```text
+Get-AzStorageBlob:
+Can not find the container 'gridcontainer'.
+```
+
+The original lab instructions referenced a container named `gridcontainer`, but my actual container was named `container25`.
+
+I also learned that the storage account name and blob container name are separate resource identifiers and cannot be used interchangeably.
+
+I corrected the container reference:
+
+```powershell
+$containerName = "container25"
+
+Get-AzStorageBlob `
+  -Container $containerName `
+  -Context $ctx
+```
+
+Referencing the correct container eliminated the container-not-found error.
+
+### Challenge 5: Missing Event Notifications
+
+Although the Event Grid subscription was successfully provisioned, the Event Grid Viewer initially displayed no event notifications.
+
+Rather than redeploying the entire infrastructure, I investigated each component of the architecture separately:
+
+1. Verified the App Service deployment.
+2. Confirmed the webhook endpoint matched the deployed application URL.
+3. Verified the Event Grid subscription provisioning state.
+4. Confirmed that the BlobCreated event type was enabled.
+5. Identified the correct blob container.
+6. Prepared a new file upload to generate a fresh event.
+7. Reviewed Event Grid metrics to investigate event publication and delivery.
+
+This process helped distinguish successful infrastructure provisioning from successful end-to-end application functionality.
+
+It also highlighted that an Event Grid subscription can be configured correctly while event generation, delivery, or application-level display still requires troubleshooting.
+
+## Implementation Status
+
+| Component | Status |
+| --- | --- |
+| Storage Account | Successfully deployed |
+| App Service Deployment | Successfully deployed |
+| Webhook Endpoint | Configured |
+| Event Grid System Topic | Created |
+| Event Grid Subscription | Succeeded |
+| Blob Container | Identified |
+| End-to-End Event Notification | Pending final verification |
 
 ## Security Considerations
 
-- Disabled anonymous public access to blobs.
+- Disabled anonymous public blob access.
 - Used HTTPS for webhook communication.
-- Configured webhook subscription validation.
-- Scoped the event subscription to the designated storage account.
+- Scoped the Event Grid subscription to the designated storage account.
+- Used authenticated Azure PowerShell operations.
+- Verified resource identifiers before performing deployment operations.
 
 ## Real-World Applications
 
-Event-driven architecture can be used to automate cloud workflows such as:
+Event-driven cloud architecture can support workflows such as:
 
-- Processing newly uploaded documents.
-- Triggering malware scanning workflows.
+- Automated malware scanning of uploaded files.
+- Processing newly uploaded business documents.
+- Triggering serverless applications.
 - Initiating data processing pipelines.
-- Sending storage activity notifications.
-- Integrating cloud storage with serverless applications.
-- Automatically processing application logs and security events.
+- Generating storage activity notifications.
+- Automating cloud security and monitoring workflows.
 
 ## Skills Demonstrated
 
@@ -241,14 +345,18 @@ Event-driven architecture can be used to automate cloud workflows such as:
 - Azure Event Grid
 - Azure App Service
 - ARM template deployment
-- Webhook endpoint configuration
-- Event subscription management
+- Webhook configuration
 - Event-driven architecture
-- Cloud infrastructure automation
-- Deployment troubleshooting
+- Infrastructure automation
+- Resource scope management
+- Cloud deployment troubleshooting
+- Event delivery monitoring
+- Root cause analysis
 
 ## Key Takeaways
 
-This lab demonstrated how Azure Event Grid supports event-driven communication between cloud services. By configuring an event subscription and webhook endpoint, storage activities can automatically generate notifications and trigger downstream workflows.
+This lab strengthened my understanding of event-driven cloud architecture and how Azure services communicate through event subscriptions and webhook endpoints.
 
-I also strengthened my understanding of infrastructure automation using Azure PowerShell, ARM template deployments, resource configuration, and troubleshooting command-line deployment issues.
+Beyond configuring the infrastructure, I gained practical experience troubleshooting command syntax errors, authorization failures, incorrect resource identifiers, and event delivery issues.
+
+The challenges I encountered reinforced the importance of validating each infrastructure component independently rather than assuming that a successful deployment guarantees a fully functioning application.
